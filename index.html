@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>オルソログ / パラログ 判定演習</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,380;9..144,500;9..144,600&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F1E9D8;
+    --paper-2:#ECE3CF;
+    --card:#FBF7EC;
+    --ink:#231F17;
+    --ink-soft:#6C6354;
+    --ink-faint:#9C9078;
+    --line:#2C2519;
+    --rule:#D9CEB4;
+    --spc:#1E6E55;          /* speciation — teal/green */
+    --spc-soft:#DDEAE0;
+    --dup:#B5502B;          /* duplication — rust */
+    --dup-soft:#F3DFD1;
+    --hi:#2C4E7D;           /* query highlight — indigo */
+    --hi-soft:#DFE7F2;
+    --ok:#2C7A4F;
+    --ok-soft:#DCEBDF;
+    --bad:#B23522;
+    --bad-soft:#F3DCD5;
+    --serif:"Fraunces","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --mono:"Spline Sans Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --shadow:0 18px 40px -22px rgba(35,31,23,.55), 0 4px 12px -8px rgba(35,31,23,.35);
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:var(--serif);
+    background:
+      radial-gradient(120% 90% at 50% -10%, #F7F0E1 0%, var(--paper) 46%, var(--paper-2) 100%);
+    color:var(--ink);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    padding:clamp(18px,4vw,40px) 16px 56px;
+    position:relative;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    opacity:.05;mix-blend-mode:multiply;
+  }
+
+  .frame{max-width:880px;margin:0 auto;position:relative;z-index:1}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;justify-content:space-between;align-items:flex-end;gap:20px;
+    padding-bottom:14px;border-bottom:1px solid var(--rule);
+    opacity:0;transform:translateY(10px);animation:rise .7s .02s cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  .kicker{
+    font-family:var(--mono);font-size:11px;letter-spacing:.32em;text-transform:uppercase;
+    color:var(--ink-faint);margin-bottom:7px;
+  }
+  h1{
+    font-family:var(--serif);font-weight:500;font-size:clamp(25px,5.2vw,38px);
+    line-height:1.02;margin:0;letter-spacing:-.01em;font-optical-sizing:auto;
+  }
+  h1 .slash{color:var(--ink-faint);font-weight:380;margin:0 .12em}
+  .stats{
+    display:flex;gap:clamp(12px,3vw,22px);flex:0 0 auto;font-family:var(--mono);text-align:right;
+  }
+  .stat{display:flex;flex-direction:column;align-items:flex-end;line-height:1}
+  .stat .v{font-size:clamp(18px,3.4vw,23px);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .stat .v.bump{animation:bump .42s cubic-bezier(.2,.8,.2,1)}
+  .stat .l{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint);margin-top:6px}
+  .stat .v.streak{color:var(--dup)}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 18px;
+    opacity:0;transform:translateY(10px);animation:rise .7s .08s cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+  .seg button{
+    font-family:var(--mono);font-size:12px;letter-spacing:.02em;
+    border:0;background:transparent;color:var(--ink-soft);
+    padding:8px 15px;cursor:pointer;transition:background .18s,color .18s;
+  }
+  .seg button + button{border-left:1px solid var(--rule)}
+  .seg button.on{background:var(--ink);color:var(--paper)}
+  .seg button:not(.on):hover{background:var(--paper-2);color:var(--ink)}
+  .spacer{flex:1 1 auto}
+  .tbtn{
+    font-family:var(--mono);font-size:12px;color:var(--ink-soft);background:transparent;
+    border:1px solid var(--rule);border-radius:999px;padding:8px 13px;cursor:pointer;
+    transition:border-color .18s,color .18s,background .18s;display:inline-flex;align-items:center;gap:7px;
+  }
+  .tbtn:hover{border-color:var(--line);color:var(--ink);background:var(--card)}
+  .switch{width:30px;height:17px;border-radius:999px;background:var(--rule);position:relative;transition:background .2s;flex:0 0 auto}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--card);transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .tbtn.auto-on .switch{background:var(--spc)}
+  .tbtn.auto-on .switch::after{transform:translateX(13px)}
+  .help-btn{width:34px;height:34px;border-radius:50%;padding:0;justify-content:center;font-size:15px;font-weight:600}
+
+  /* ---------- card / plate ---------- */
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:5px;
+    padding:clamp(16px,3vw,26px);position:relative;box-shadow:var(--shadow);
+    opacity:1;
+  }
+  .card.intro{animation:cardIn .8s .14s cubic-bezier(.2,.7,.2,1) both}
+  .card::before{content:"";position:absolute;inset:6px;border:1px solid var(--rule);border-radius:3px;pointer-events:none}
+  .card.shake{animation:shake .42s cubic-bezier(.36,.07,.19,.97)}
+  .card.glow{box-shadow:var(--shadow),0 0 0 2px var(--ok),0 0 34px -6px rgba(44,122,79,.5)}
+
+  .plate-head{
+    display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:10.5px;
+    letter-spacing:.22em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px;
+  }
+  .plate-head .rule{flex:1;height:1px;background:var(--rule)}
+
+  .canvas{
+    position:relative;border:1px solid var(--rule);border-radius:3px;background:
+      radial-gradient(circle at center, rgba(44,37,25,.05) 0.6px, transparent 0.6px) 0 0/16px 16px,
+      var(--card);
+    padding:8px;display:flex;justify-content:center;align-items:center;min-height:230px;overflow:hidden;
+  }
+  .canvas svg{max-width:100%;height:auto;display:block}
+
+  .legend{
+    display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:center;
+    margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--ink-soft);letter-spacing:.02em;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .lg-spc{width:11px;height:11px;border-radius:50%;border:2.2px solid var(--spc);background:var(--card);box-sizing:border-box}
+  .lg-dup{width:12px;height:12px;border-radius:2px;background:var(--dup)}
+  .lg-q{width:14px;height:14px;border-radius:50%;background:var(--hi);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:8.5px;font-weight:600;line-height:1}
+
+  /* ---------- prompt ---------- */
+  .prompt{
+    text-align:center;font-size:clamp(17px,3.3vw,21px);line-height:1.5;margin:20px 4px 4px;
+    font-weight:380;color:var(--ink);
+  }
+  .badge{
+    display:inline-flex;align-items:center;justify-content:center;width:1.45em;height:1.45em;
+    border-radius:50%;background:var(--hi);color:#fff;font-family:var(--mono);font-size:.62em;font-weight:600;
+    vertical-align:.06em;margin:0 .12em;line-height:1;
+  }
+  .gene{color:var(--hi);font-weight:500;white-space:nowrap}
+  .prompt .q{color:var(--ink-soft)}
+
+  /* ---------- choices ---------- */
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+  .choice{
+    font-family:var(--serif);cursor:pointer;border:1.5px solid var(--line);border-radius:4px;
+    background:var(--card);color:var(--ink);padding:16px 12px 13px;text-align:center;
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    transition:transform .12s,box-shadow .15s,background .15s,border-color .15s,opacity .15s;
+  }
+  .choice .jp{font-size:clamp(18px,3.6vw,22px);font-weight:500;letter-spacing:.01em}
+  .choice .en{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
+  .choice .k{font-family:var(--mono);font-size:10px;color:var(--ink-faint);margin-top:2px}
+  .choice:hover{transform:translateY(-2px);box-shadow:0 8px 18px -12px rgba(35,31,23,.6);background:#fff}
+  .choice:active{transform:translateY(0)}
+  .choices.locked .choice{cursor:default;pointer-events:none}
+  .choices.locked .choice:not(.sel){opacity:.4}
+  .choice.sel.right{border-color:var(--ok);background:var(--ok-soft)}
+  .choice.sel.right .en{color:var(--ok)}
+  .choice.sel.wrong{border-color:var(--bad);background:var(--bad-soft)}
+  .choice.sel.wrong .en{color:var(--bad)}
+  .choice.answer-correct{border-color:var(--ok);background:var(--ok-soft)}
+
+  /* ---------- feedback ---------- */
+  .feedback{
+    margin-top:14px;border-radius:4px;padding:13px 15px;display:none;align-items:center;gap:13px;
+    border:1px solid var(--rule);
+  }
+  .feedback.show{display:flex;animation:fbin .28s cubic-bezier(.2,.8,.2,1)}
+  .feedback.correct{background:var(--ok-soft);border-color:var(--ok)}
+  .feedback.wrong{background:var(--bad-soft);border-color:var(--bad)}
+  .fb-mark{
+    width:30px;height:30px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:17px;font-weight:700;
+  }
+  .feedback.correct .fb-mark{background:var(--ok)}
+  .feedback.wrong .fb-mark{background:var(--bad)}
+  .fb-body{flex:1;min-width:0}
+  .fb-title{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:3px}
+  .fb-reason{font-size:14.5px;line-height:1.4;color:var(--ink)}
+  .fb-reason b.spc{color:var(--spc);font-weight:600}
+  .fb-reason b.dup{color:var(--dup);font-weight:600}
+  .fb-next{
+    flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:7px;align-self:stretch;justify-content:center;
+  }
+  .next-btn{
+    font-family:var(--mono);font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:999px;padding:7px 14px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;transition:background .15s;
+  }
+  .next-btn:hover{background:#fff}
+  .progress{width:92px;height:3px;border-radius:2px;background:rgba(44,37,25,.16);overflow:hidden}
+  .progress i{display:block;height:100%;width:0;background:var(--ink-soft)}
+
+  /* ---------- footer hint ---------- */
+  .hint{
+    text-align:center;margin-top:18px;font-family:var(--mono);font-size:11px;color:var(--ink-faint);
+    letter-spacing:.02em;display:flex;gap:16px;justify-content:center;flex-wrap:wrap;
+    opacity:0;transform:translateY(8px);animation:rise .7s .22s cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  .hint span{display:inline-flex;gap:6px;align-items:center}
+  kbd{
+    font-family:var(--mono);font-size:10.5px;background:var(--card);border:1px solid var(--rule);
+    border-bottom-width:2px;border-radius:4px;padding:2px 6px;color:var(--ink-soft);line-height:1;
+  }
+
+  /* ---------- help panel ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(35,31,23,.34);z-index:50;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;backdrop-filter:blur(2px)}
+  .overlay.show{display:flex;animation:fbin .22s ease}
+  .help{
+    background:var(--card);border:1px solid var(--line);border-radius:5px;max-width:540px;width:100%;
+    padding:24px 26px 26px;box-shadow:var(--shadow);position:relative;max-height:84vh;overflow:auto;
+  }
+  .help::before{content:"";position:absolute;inset:6px;border:1px solid var(--rule);border-radius:3px;pointer-events:none}
+  .help h2{font-family:var(--serif);font-weight:500;font-size:22px;margin:0 0 3px}
+  .help .sub{font-family:var(--mono);font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:16px}
+  .help h3{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--spc);margin:18px 0 8px}
+  .help p{font-size:14.5px;line-height:1.62;margin:0 0 10px;color:var(--ink)}
+  .help .rule-row{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5;margin:7px 0}
+  .help .sym{flex:0 0 auto;margin-top:2px}
+  .help b.spc{color:var(--spc)} .help b.dup{color:var(--dup)} .help b.hi{color:var(--hi)}
+  .help .tip{background:var(--paper-2);border-left:3px solid var(--ink-faint);padding:10px 13px;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.55;color:var(--ink-soft)}
+  .close-x{position:absolute;top:14px;right:16px;border:0;background:transparent;font-family:var(--mono);font-size:18px;color:var(--ink-soft);cursor:pointer;line-height:1}
+  .close-x:hover{color:var(--ink)}
+
+  /* ---------- svg element styling ---------- */
+  .branch{stroke:var(--line);stroke-width:1.7;fill:none;stroke-linecap:round}
+  .branch.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s .05s ease forwards}
+  .route{stroke:var(--hi);stroke-width:3.4;fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .5s ease forwards}
+  text.leaf{font-family:var(--mono);font-size:13px;fill:var(--ink);dominant-baseline:middle}
+  text.leaf .sub{font-size:10px;fill:var(--ink-faint)}
+  text.leaf.q{fill:var(--hi);font-weight:600}
+  .tip{fill:var(--line)}
+  .spc-node{fill:var(--card);stroke:var(--spc);stroke-width:2.4}
+  .dup-node{fill:var(--dup)}
+  .fade{opacity:0;animation:fade .4s .32s ease forwards}
+  .q-halo{fill:var(--hi-soft)}
+  .q-mark{fill:var(--hi)}
+  text.q-num{font-family:var(--mono);font-size:10px;font-weight:600;fill:#fff;text-anchor:middle;dominant-baseline:central}
+  .mrca-ring{fill:none;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:pulse 1.5s ease-in-out infinite}
+  .mrca-ring.spc{stroke:var(--spc)} .mrca-ring.dup{stroke:var(--dup)}
+  text.mrca-tag{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.12em;text-anchor:middle}
+  text.mrca-tag.spc{fill:var(--spc)} text.mrca-tag.dup{fill:var(--dup)}
+
+  /* ---------- keyframes ---------- */
+  @keyframes rise{to{opacity:1;transform:none}}
+  @keyframes cardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes fade{to{opacity:1}}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  @keyframes fbin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes bump{0%{transform:scale(1)}38%{transform:scale(1.28)}100%{transform:scale(1)}}
+  @keyframes shake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}
+  @keyframes pulse{0%,100%{opacity:.25;transform:scale(.82)}50%{opacity:.9;transform:scale(1.18)}}
+
+  @media (max-width:560px){
+    header{flex-direction:column;align-items:flex-start;gap:12px}
+    .stats{align-self:stretch;justify-content:space-between}
+    .feedback{flex-wrap:wrap}
+    .fb-next{flex-direction:row;width:100%;justify-content:space-between;align-items:center}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001s!important;animation-iteration-count:1!important}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <header>
+    <div class="brand">
+      <div class="kicker">系統学演習 · Comparative Genomics</div>
+      <h1>オルソログ<span class="slash">/</span>パラログ 判定</h1>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="v" id="st-correct">0</span><span class="l">正解</span></div>
+      <div class="stat"><span class="v" id="st-total">0</span><span class="l">出題</span></div>
+      <div class="stat"><span class="v" id="st-acc">—</span><span class="l">正答率</span></div>
+      <div class="stat"><span class="v streak" id="st-streak">0</span><span class="l">連続</span></div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" id="levels">
+      <button data-lv="easy">やさしい</button>
+      <button data-lv="medium" class="on">ふつう</button>
+      <button data-lv="hard">むずかしい</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="autoBtn"><span class="switch"></span>自動で次へ</button>
+    <button class="tbtn" id="skipBtn">スキップ ›</button>
+    <button class="tbtn help-btn" id="helpBtn" title="ルール">?</button>
+  </div>
+
+  <main class="card intro" id="card">
+    <div class="plate-head"><span>Fig. — 遺伝子系統樹</span><span class="rule"></span><span id="plateNo">No.001</span></div>
+    <div class="canvas" id="canvas"></div>
+    <div class="legend">
+      <span><i class="lg-spc"></i>種分化 (speciation)</span>
+      <span><i class="lg-dup"></i>遺伝子重複 (duplication)</span>
+      <span><i class="lg-q">1</i><i class="lg-q">2</i>判定する2遺伝子</span>
+    </div>
+
+    <div class="prompt" id="prompt"></div>
+
+    <div class="choices" id="choices">
+      <button class="choice" data-ans="ortholog">
+        <span class="jp">オルソログ</span>
+        <span class="en">Ortholog</span>
+        <span class="k">← / O</span>
+      </button>
+      <button class="choice" data-ans="paralog">
+        <span class="jp">パラログ</span>
+        <span class="en">Paralog</span>
+        <span class="k">→ / P</span>
+      </button>
+    </div>
+
+    <div class="feedback" id="feedback">
+      <div class="fb-mark" id="fbMark"></div>
+      <div class="fb-body">
+        <div class="fb-title" id="fbTitle"></div>
+        <div class="fb-reason" id="fbReason"></div>
+      </div>
+      <div class="fb-next">
+        <button class="next-btn" id="nextBtn">次へ <kbd>Space</kbd></button>
+        <div class="progress" id="prog"><i id="progFill"></i></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="hint">
+    <span><kbd>←</kbd> オルソログ</span>
+    <span><kbd>→</kbd> パラログ</span>
+    <span><kbd>Space</kbd> 次へ</span>
+    <span><kbd>S</kbd> スキップ</span>
+    <span><kbd>?</kbd> ルール</span>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="help">
+    <button class="close-x" id="closeHelp">✕</button>
+    <h2>系統樹の読み方</h2>
+    <div class="sub">How to read the tree</div>
+
+    <p>系統樹の<strong>内部ノード（枝分かれ点）</strong>は、それぞれ進化の出来事を表します。</p>
+    <div class="rule-row"><svg class="sym" width="18" height="18"><circle cx="9" cy="9" r="6" fill="var(--card)" stroke="var(--spc)" stroke-width="2.4"/></svg><div><b class="spc">○ 種分化 (speciation)</b> — 1つの種が2つの種に分かれた出来事。</div></div>
+    <div class="rule-row"><svg class="sym" width="18" height="18"><rect x="3" y="3" width="12" height="12" rx="2.5" fill="var(--dup)"/></svg><div><b class="dup">■ 遺伝子重複 (duplication)</b> — ゲノム内で遺伝子がコピーされた出来事。</div></div>
+
+    <h3>判定ルール</h3>
+    <p>判定する<b class="hi">2つの遺伝子（① ②）</b>を葉からたどり、最初に合流する点＝<strong>最も近い共通祖先（MRCA）</strong>のノードを見ます。</p>
+    <div class="rule-row"><svg class="sym" width="18" height="18"><circle cx="9" cy="9" r="6" fill="var(--card)" stroke="var(--spc)" stroke-width="2.4"/></svg><div>MRCA が <b class="spc">種分化</b> なら → <strong>オルソログ</strong></div></div>
+    <div class="rule-row"><svg class="sym" width="18" height="18"><rect x="3" y="3" width="12" height="12" rx="2.5" fill="var(--dup)"/></svg><div>MRCA が <b class="dup">遺伝子重複</b> なら → <strong>パラログ</strong></div></div>
+
+    <h3>覚えておくと速い</h3>
+    <div class="tip">同じ種に属する2つの遺伝子は<strong>必ずパラログ</strong>です。種分化では同じ種の中に2つのコピーは生まれないため、共通祖先は必ず重複ノードになります。</div>
+  </div>
+</div>
+
+<script>
+/* =================================================================
+   1. Phylogeny model  (validated separately before shipping)
+   ================================================================= */
+const SP = {
+  Hs:{jp:'ヒト',      en:'Human'},
+  Mm:{jp:'マウス',    en:'Mouse'},
+  Gg:{jp:'ニワトリ',  en:'Chicken'},
+  Dr:{jp:'ゼブラフィッシュ', en:'Zebrafish'},
+  Dm:{jp:'ショウジョウバエ', en:'Fly'},
+};
+const SPECIES_ORDER = ['Dm','Dr','Gg','Hs','Mm'];
+const leafSp = sp => ({sp});
+const sNode  = (l,r) => ({left:l,right:r});
+// canonical species tree: (Dm,(Dr,(Gg,(Hs,Mm))))
+const FULL_TREE = sNode(leafSp('Dm'), sNode(leafSp('Dr'), sNode(leafSp('Gg'), sNode(leafSp('Hs'), leafSp('Mm')))));
+
+function pruneSpecies(t, set){
+  if(t.sp!==undefined) return set.has(t.sp) ? {sp:t.sp} : null;
+  const L=pruneSpecies(t.left,set), R=pruneSpecies(t.right,set);
+  if(L&&R) return {left:L,right:R};
+  return L||R;
+}
+
+let _id=0;
+const MAX_NODES=60;
+function evolve(sp, p, state){
+  if(state.n<MAX_NODES && Math.random()<p){
+    state.n+=2;
+    return {id:_id++, event:'duplication', children:[evolve(sp,p,state), evolve(sp,p,state)]};
+  }
+  if(sp.sp!==undefined) return {id:_id++, event:'leaf', species:sp.sp};
+  state.n+=2;
+  return {id:_id++, event:'speciation', children:[evolve(sp.left,p,state), evolve(sp.right,p,state)]};
+}
+
+function leavesOf(n, out=[]){ if(n.event==='leaf'){out.push(n);return out;} leavesOf(n.children[0],out); leavesOf(n.children[1],out); return out; }
+function pathTo(root, id, acc=[]){
+  acc.push(root);
+  if(root.id===id) return acc.slice();
+  if(root.event==='leaf'){ acc.pop(); return null; }
+  const a=pathTo(root.children[0],id,acc); if(a) return a;
+  const b=pathTo(root.children[1],id,acc); if(b) return b;
+  acc.pop(); return null;
+}
+function relationship(root, idA, idB){
+  const pa=pathTo(root,idA), pb=pathTo(root,idB);
+  let i=0; while(i<pa.length && i<pb.length && pa[i].id===pb[i].id) i++;
+  const mrca=pa[i-1];
+  return {mrca, type: mrca.event==='duplication' ? 'paralog' : 'ortholog'};
+}
+
+const LEVELS = {
+  easy:   {min:2, max:3, dup:0.28, maxLeaves:5},
+  medium: {min:3, max:3, dup:0.42, maxLeaves:6},
+  hard:   {min:3, max:4, dup:0.46, maxLeaves:8},
+};
+
+function buildQuestion(level){
+  const cfg=LEVELS[level];
+  const want = Math.random()<0.5 ? 'ortholog' : 'paralog';
+  for(let attempt=0; attempt<400; attempt++){
+    _id=0;
+    const n = cfg.min + Math.floor(Math.random()*(cfg.max-cfg.min+1));
+    const start = Math.floor(Math.random()*(SPECIES_ORDER.length-n+1));
+    const subset = new Set(SPECIES_ORDER.slice(start,start+n));
+    const spTree = pruneSpecies(FULL_TREE, subset);
+    const tree = evolve(spTree, cfg.dup, {n:1});
+    const leaves = leavesOf(tree);
+    if(leaves.length<2 || leaves.length>cfg.maxLeaves) continue;
+    const bins={ortholog:[],paralog:[]};
+    for(let a=0;a<leaves.length;a++) for(let b=a+1;b<leaves.length;b++){
+      const r=relationship(tree, leaves[a].id, leaves[b].id);
+      bins[r.type].push([leaves[a].id, leaves[b].id, r.mrca.id]);
+    }
+    const pool = bins[want].length ? bins[want] : (bins.ortholog.concat(bins.paralog));
+    if(!pool.length) continue;
+    const [aId,bId,mrcaId] = pool[Math.floor(Math.random()*pool.length)];
+    const type = relationship(tree,aId,bId).type;
+    return {tree, leaves, aId, bId, mrcaId, type};
+  }
+  return null;
+}
+
+/* =================================================================
+   2. Layout + SVG rendering
+   ================================================================= */
+function layout(q){
+  const {tree}=q;
+  const leaves=[];
+  (function ord(n){ if(n.event==='leaf'){leaves.push(n);return;} ord(n.children[0]); ord(n.children[1]); })(tree);
+  const nL=leaves.length;
+  let maxD=0;
+  (function dep(n,d){ n._d=d; if(n.event==='leaf'){maxD=Math.max(maxD,d);return;} dep(n.children[0],d+1); dep(n.children[1],d+1); })(tree,0);
+
+  const ROW = Math.max(34, Math.min(50, 300/Math.max(1,nL-1)));
+  const COL = Math.max(54, Math.min(86, 500/Math.max(1,maxD)));
+  const PAD_T=30, PAD_B=28, PAD_L=22, STUB=16, LABEL=168, PAD_R=14;
+  const x0 = PAD_L+STUB;
+  const tipX = x0 + maxD*COL;
+  leaves.forEach((lf,i)=>{ lf._y=PAD_T+i*ROW; lf._x=tipX; });
+  (function pos(n){ if(n.event==='leaf') return; pos(n.children[0]); pos(n.children[1]); n._y=(n.children[0]._y+n.children[1]._y)/2; n._x=x0+n._d*COL; })(tree);
+
+  // per-species copy index for labels
+  const bySp={};
+  leaves.forEach(lf=>{ (bySp[lf.species]=bySp[lf.species]||[]).push(lf); });
+  const labels={};
+  for(const s in bySp) bySp[s].forEach((lf,i)=>{ labels[lf.id]={jp:SP[s].jp, idx:i+1, multi:bySp[s].length>1}; });
+
+  return {
+    leaves, x0, tipX, ROW, COL,
+    width: tipX + 12 + LABEL + PAD_R,
+    height: PAD_T + (nL-1)*ROW + PAD_B,
+    labels, root:tree
+  };
+}
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderTree(q, revealed){
+  const L = layout(q);
+  const {root} = L;
+  const branches=[], markers=[], tips=[], labelEls=[], qEls=[];
+  let routeStr='', mrcaStr='';
+
+  // base branches (elbow connectors)
+  (function walk(n){
+    if(n.event==='leaf') return;
+    const c0=n.children[0], c1=n.children[1];
+    // vertical spine at n._x
+    branches.push(`<path class="branch draw" d="M ${n._x} ${c0._y} L ${n._x} ${c1._y}"/>`);
+    // horizontals to each child
+    branches.push(`<path class="branch draw" d="M ${n._x} ${c0._y} L ${c0._x} ${c0._y}"/>`);
+    branches.push(`<path class="branch draw" d="M ${n._x} ${c1._y} L ${c1._x} ${c1._y}"/>`);
+    walk(c0); walk(c1);
+  })(root);
+  // root stub
+  branches.push(`<path class="branch draw" d="M ${L.x0-16} ${root._y} L ${L.x0} ${root._y}"/>`);
+
+  // node markers + tips + labels
+  (function walk(n){
+    if(n.event==='leaf'){
+      const lab = L.labels[n.id];
+      const isQ = (n.id===q.aId || n.id===q.bId);
+      const num = n.id===q.aId ? 1 : 2;
+      const labelX = n._x+13;
+      const subTxt = lab.multi ? `<tspan class="sub" dx="2">${lab.idx}</tspan>` : '';
+      if(isQ){
+        qEls.push(`<circle class="q-halo fade" cx="${n._x}" cy="${n._y}" r="11"/>`);
+        qEls.push(`<circle class="q-mark fade" cx="${n._x}" cy="${n._y}" r="8"/>`);
+        qEls.push(`<text class="q-num fade" x="${n._x}" y="${n._y}">${num}</text>`);
+        labelEls.push(`<text class="leaf q fade" x="${labelX}" y="${n._y}">${esc(lab.jp)}${subTxt}</text>`);
+      }else{
+        tips.push(`<circle class="tip fade" cx="${n._x}" cy="${n._y}" r="3.1"/>`);
+        labelEls.push(`<text class="leaf fade" x="${labelX}" y="${n._y}">${esc(lab.jp)}${subTxt}</text>`);
+      }
+      return;
+    }
+    if(n.event==='speciation'){
+      markers.push(`<circle class="spc-node fade" cx="${n._x}" cy="${n._y}" r="6.2"/>`);
+    }else{
+      markers.push(`<rect class="dup-node fade" x="${n._x-6.3}" y="${n._y-6.3}" width="12.6" height="12.6" rx="2.6"/>`);
+    }
+    walk(n.children[0]); walk(n.children[1]);
+  })(root);
+
+  // reveal: route from MRCA to both leaves + MRCA emphasis
+  if(revealed){
+    const pa=pathTo(root,q.aId), pb=pathTo(root,q.bId);
+    const mi = pa.findIndex(nd=>nd.id===q.mrcaId);
+    const segs=[];
+    const addEdge=(p,c)=>{ segs.push(`<path class="route" d="M ${p._x} ${p._y} L ${p._x} ${c._y} L ${c._x} ${c._y}"/>`); };
+    for(let i=mi;i<pa.length-1;i++) addEdge(pa[i],pa[i+1]);
+    for(let i=mi;i<pb.length-1;i++) addEdge(pb[i],pb[i+1]);
+    routeStr = segs.join('');
+    const m = pa[mi];
+    const cls = m.event==='duplication' ? 'dup' : 'spc';
+    mrcaStr =
+      `<circle class="mrca-ring ${cls}" cx="${m._x}" cy="${m._y}" r="13"/>` +
+      `<text class="mrca-tag ${cls}" x="${m._x}" y="${m._y-18}">MRCA</text>`;
+  }
+
+  // assemble (z-order: branches < route < markers < tips < labels < query < mrca)
+  const svg =
+    `<svg viewBox="0 0 ${L.width} ${L.height}" width="${L.width}" height="${L.height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="遺伝子系統樹">` +
+    branches.join('') + routeStr + markers.join('') + tips.join('') +
+    labelEls.join('') + qEls.join('') + mrcaStr +
+    `</svg>`;
+  return {svg, labels:L.labels};
+}
+
+/* =================================================================
+   3. App state + flow
+   ================================================================= */
+const el = id => document.getElementById(id);
+const canvas=el('canvas'), promptEl=el('prompt'), choicesEl=el('choices'),
+      feedback=el('feedback'), card=el('card');
+
+let level='medium';
+let auto=false;
+let current=null;
+let locked=false, revealed=false;
+let advanceTimer=null;
+let stats={correct:0,total:0,streak:0,best:0};
+let qno=0;
+
+function setStats(){
+  el('st-correct').textContent=stats.correct;
+  el('st-total').textContent=stats.total;
+  el('st-acc').textContent = stats.total? Math.round(stats.correct/stats.total*100)+'%' : '—';
+  el('st-streak').textContent=stats.streak;
+}
+function bump(node){ node.classList.remove('bump'); void node.offsetWidth; node.classList.add('bump'); }
+
+function chip(n, label){
+  const sub = label.multi ? `<span class="sub" style="font-size:.78em;color:var(--ink-faint)"> ${label.idx}</span>` : '';
+  return `<span class="badge">${n}</span><span class="gene">${esc(label.jp)}${sub}</span>`;
+}
+
+function newQuestion(){
+  clearTimeout(advanceTimer);
+  let q=null, guard=0;
+  do{ q=buildQuestion(level); guard++; }while(!q && guard<10);
+  if(!q){ q=buildQuestion('easy'); }
+  current=q;
+  locked=false; revealed=false;
+  qno++;
+  el('plateNo').textContent = 'No.'+String(qno).padStart(3,'0');
+
+  const {svg, labels} = renderTree(q, false);
+  canvas.innerHTML = svg;
+
+  const la=labels[q.aId], lb=labels[q.bId];
+  promptEl.innerHTML =
+    `${chip(1,la)} <span class="q">と</span> ${chip(2,lb)} <span class="q">は、</span>` +
+    `オルソログ？ それともパラログ？`;
+
+  // reset choices
+  choicesEl.classList.remove('locked');
+  [...choicesEl.children].forEach(b=>{ b.className='choice'; });
+  feedback.className='feedback';
+  feedback.classList.remove('show');
+}
+
+function answer(choice){
+  if(locked) return;
+  locked=true; revealed=true;
+  card.classList.remove('intro');
+  const correct = (choice===current.type);
+  if(correct){ stats.correct++; stats.streak++; stats.best=Math.max(stats.best,stats.streak); }
+  else { stats.streak=0; }
+  stats.total++;
+  setStats();
+  if(correct) bump(el('st-correct'));
+  bump(el('st-total'));
+  if(correct) bump(el('st-streak'));
+
+  // mark buttons
+  choicesEl.classList.add('locked');
+  [...choicesEl.children].forEach(b=>{
+    const a=b.dataset.ans;
+    if(a===choice){ b.classList.add('sel', correct?'right':'wrong'); }
+    if(!correct && a===current.type){ b.classList.add('answer-correct'); }
+  });
+
+  // re-render tree with reveal
+  canvas.innerHTML = renderTree(current, true).svg;
+
+  // card feedback animation
+  card.classList.remove('shake','glow');
+  void card.offsetWidth;
+  card.classList.add(correct?'glow':'shake');
+  setTimeout(()=>card.classList.remove('glow','shake'), 900);
+
+  // feedback band
+  const isDup = current.type==='paralog';
+  const eventWord = isDup
+    ? '<b class="dup">遺伝子重複</b>'
+    : '<b class="spc">種分化</b>';
+  const ansWord = isDup ? 'パラログ' : 'オルソログ';
+  el('fbMark').textContent = correct ? '✓' : '✕';
+  el('fbTitle').textContent = correct ? 'Correct · 正解' : 'Incorrect · 不正解';
+  el('fbReason').innerHTML =
+    `2つの遺伝子の最も近い共通祖先は ${eventWord} ノード → <strong>${ansWord}</strong>`;
+  feedback.className = 'feedback show ' + (correct?'correct':'wrong');
+
+  // auto advance
+  const delay = correct ? 1150 : 2100;
+  const fill = el('progFill');
+  const prog = el('prog');
+  if(auto){
+    prog.style.display='block';
+    fill.style.transition='none'; fill.style.width='0%';
+    void fill.offsetWidth;
+    fill.style.transition=`width ${delay}ms linear`; fill.style.width='100%';
+    advanceTimer = setTimeout(newQuestion, delay);
+  }else{
+    prog.style.display='none';
+  }
+}
+
+function advanceNow(){
+  if(!revealed) return;
+  clearTimeout(advanceTimer);
+  newQuestion();
+}
+
+/* =================================================================
+   4. Controls / events
+   ================================================================= */
+el('levels').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  level=b.dataset.lv;
+  [...el('levels').children].forEach(x=>x.classList.toggle('on', x===b));
+  clearTimeout(advanceTimer);
+  newQuestion();
+});
+
+el('autoBtn').addEventListener('click', ()=>{
+  auto=!auto;
+  el('autoBtn').classList.toggle('auto-on', auto);
+  if(!auto) clearTimeout(advanceTimer);
+});
+
+el('skipBtn').addEventListener('click', ()=>{ clearTimeout(advanceTimer); newQuestion(); });
+el('nextBtn').addEventListener('click', advanceNow);
+
+choicesEl.addEventListener('click', e=>{
+  const b=e.target.closest('.choice'); if(!b) return;
+  answer(b.dataset.ans);
+});
+
+// help panel
+const overlay=el('overlay');
+el('helpBtn').addEventListener('click', ()=>overlay.classList.add('show'));
+el('closeHelp').addEventListener('click', ()=>overlay.classList.remove('show'));
+overlay.addEventListener('click', e=>{ if(e.target===overlay) overlay.classList.remove('show'); });
+
+// keyboard
+document.addEventListener('keydown', e=>{
+  if(overlay.classList.contains('show')){ if(e.key==='Escape') overlay.classList.remove('show'); return; }
+  const k=e.key.toLowerCase();
+  if(k==='?'){ overlay.classList.add('show'); return; }
+  if(k==='s'){ e.preventDefault(); clearTimeout(advanceTimer); newQuestion(); return; }
+  if(!revealed){
+    if(e.key==='ArrowLeft'||k==='o'||k==='1'){ e.preventDefault(); answer('ortholog'); }
+    else if(e.key==='ArrowRight'||k==='p'||k==='2'){ e.preventDefault(); answer('paralog'); }
+  }else{
+    if(e.key===' '||e.key==='Enter'){ e.preventDefault(); advanceNow(); }
+  }
+});
+
+// go
+setStats();
+newQuestion();
+setTimeout(()=>card.classList.remove('intro'), 1200);
+</script>
+</body>
+</html>
